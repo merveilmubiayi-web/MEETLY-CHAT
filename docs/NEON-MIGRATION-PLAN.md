@@ -1,43 +1,57 @@
-# Neon migration plan — initial authentication schema
+# Neon integration plan — existing MEETLY schema
 
-## Status
+## Verified target
 
-**Draft only. Not applied to Neon or any shared database.** The SQL migration is version-controlled and is validated against a disposable PostgreSQL 16 instance in GitHub Actions.
+- Organization: `org-hidden-credit-30840426`
+- Project: `my-neon-project` (`cold-bonus-55561693`)
+- Region: `aws-eu-central-1`
+- PostgreSQL: 18
+- Default branch: `production` (`br-quiet-resonance-bh21u7zo`)
+- Isolated validation branch: `meetly-2-auth-validation` (`br-round-art-bhv22asg`), created from production on 16 December 2026.
+- Existing sibling branch: `mcp-migration-2026-12-15T17-26-03`.
 
-## Scope
+The project and branches were inspected read-only before any code changes. Production's `users` and `user_sessions` tables currently report zero rows. No production SQL or migration has been executed.
 
-The initial migration creates only:
+## Important discovery and correction
 
-- `users`: UUID identity, unique email, bcrypt password hash, display name, creation/update timestamps.
-- `user_sessions`: UUID session identity, user foreign key, SHA-256 refresh-token digest, optional device label, expiry and revocation timestamps.
+The target database is not an empty database. It already contains the complete MEETLY social/chat/calls schema and eight successful Prisma migrations:
 
-It creates unique indexes for user email and refresh-token digest, a lookup index on `(user_id, expires_at)`, and a cascading foreign key from sessions to users. No organization, posts, messages, media, calls, or legacy Supabase data is included in this first migration.
+1. `20261214150000_init_identity`
+2. `20261214153000_user_profiles`
+3. `20261214160000_relationships`
+4. `20261214170000_posts_feed`
+5. `20261214180000_stories_hashtags`
+6. `20261214190000_messaging`
+7. `20261214200000_calls`
+8. `20261214210000_livekit_webhook_events`
 
-## Validation strategy
+The first draft's `20261216000000_initial_auth` would recreate `users` and `user_sessions`, so it was removed. The full Prisma schema and all eight original migration SQL files have been restored from the preserved legacy repository; each migration file was compared against its source and found identical. The Neon migration history on the isolated branch contains the same eight names and checksums.
 
-1. GitHub Actions starts a clean PostgreSQL 16 service dedicated to the run.
-2. `prisma migrate deploy` applies the checked-in migration to that disposable database.
-3. The authentication HTTP integration tests exercise registration, login, refresh rotation, profile access, logout, and persistence invariants against the migrated schema.
-4. The CI database is discarded when the job ends.
+## Connection conventions
 
-## Before any Neon application
+- Runtime application traffic: pooled `DATABASE_URL`.
+- Prisma migration tooling: direct/unpooled `DATABASE_URL_UNPOOLED`.
+- Both variables are placeholders in `backend/.env.example`; no privileged connection string or password has been copied into GitHub.
+- TLS/SSL settings must be preserved from Neon-generated connection details. Do not paste credentials into chat or commit them.
 
-Do not run this migration against a real Neon branch until all of the following have been reviewed and explicitly approved:
+## Validation performed
 
-- Confirm the exact Neon project and target branch; never infer production from a branch name.
-- Confirm the target schema is empty or reconcile existing objects without destructive changes.
-- Take and verify a recoverable Neon restore point/branch before applying SQL.
-- Compare the migration's table/index/constraint definitions against the live schema.
-- Confirm connection method and SSL settings; use a pooled URL for runtime only if appropriate, and a direct connection for migration tooling when required by the Neon configuration.
-- Apply first to a disposable Neon branch, verify `_prisma_migrations`, run auth smoke tests, and inspect logs.
-- Only then propose a separate, explicitly approved production rollout.
+- Read-only inspection of production and the dedicated validation branch.
+- Confirmed all eight recorded migration names/checksums on the validation branch.
+- Confirmed `users` and `user_sessions` schema definitions and existing indexes/FK.
+- CI run #48 passed the complete migration chain on a fresh disposable PostgreSQL 16 instance, along with dependency audit, Prisma validation, typecheck, lint, build and authentication unit/HTTP integration tests.
 
-## Rollback and data safety
+## Not yet performed
 
-Prisma migrations are forward-only in this workflow. If an application fails, stop rollout and use a reviewed corrective migration or restore the pre-migration Neon restore point/branch. Do not automatically drop tables or delete rows as a rollback. This initial migration contains no data copy and must not be used as a legacy Supabase migration.
+- No `DATABASE_URL` has been retrieved or stored in the repository.
+- No Prisma migration or application SQL has been run against the Neon validation branch.
+- No Neon production schema or data has been modified.
+- No Render deployment, environment variable change, legacy Supabase transfer, or Expo client cutover has happened.
 
-## Open decisions
+## Next safe step
 
-- Confirm Neon project and branch names with the user before connecting.
-- Confirm whether the initial deployment should use a dedicated application schema or PostgreSQL `public`.
-- Review retention policy for revoked/expired sessions before implementing cleanup.
+Run a read-only connection smoke test from the isolated branch using a temporary, private runtime context, then validate the API's health/readiness and auth endpoints against the isolated branch. Keep credentials out of GitHub source and logs. Only after that succeeds should we propose a separate migration/deployment plan.
+
+## Production approval gate
+
+Production rollout requires a separate explicit approval after the isolated smoke test, a verified restore point, a schema diff review, and a rollback plan. Never run `prisma migrate deploy` against the production branch as part of this sprint.
