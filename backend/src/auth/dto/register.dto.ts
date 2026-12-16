@@ -3,12 +3,18 @@ import {
   IsByteLength,
   IsEmail,
   IsOptional,
+  IsUUID,
   IsString,
   MinLength,
   MaxLength,
 } from 'class-validator';
 
 export class RegisterDto {
+  // Optional existing Supabase Auth UUID; keeps legacy RLS identity aligned during migration.
+  @IsOptional()
+  @IsUUID()
+  userId?: string;
+
   @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
   @IsEmail()
   @MaxLength(320)
@@ -23,6 +29,16 @@ export class RegisterDto {
   @MinLength(2)
   @MaxLength(80)
   displayName!: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  username?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  phoneNumber?: string;
 
   @IsOptional()
   @IsString()

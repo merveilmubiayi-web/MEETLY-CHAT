@@ -10,11 +10,21 @@ async function bootstrap(): Promise<void> {
   app.use(helmet());
   app.enableShutdownHooks();
   app.setGlobalPrefix('api/v1');
+  const configuredOrigins = (process.env.CORS_ORIGINS ?? '')
+    .split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+  const meetlyPreviewOrigin = /^https:\/\/meetly-git-[a-z0-9-]+-meetly1\.vercel\.app$/;
+
   app.enableCors({
-    origin: (process.env.CORS_ORIGINS ?? '')
-      .split(',')
-      .map((origin) => origin.trim())
-      .filter(Boolean),
+    origin: (origin, callback) => {
+      // Native clients do not send an Origin header.
+      if (!origin || configuredOrigins.includes(origin) || meetlyPreviewOrigin.test(origin)) {
+        callback(null, true);
+        return;
+      }
+      callback(new Error('Origin not allowed by CORS'), false);
+    },
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   });

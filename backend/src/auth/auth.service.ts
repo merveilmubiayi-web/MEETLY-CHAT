@@ -64,6 +64,9 @@ export class AuthService {
     email: string;
     password: string;
     displayName: string;
+    userId?: string;
+    username?: string;
+    phoneNumber?: string;
     deviceLabel?: string;
   }) {
     const email = input.email.trim().toLowerCase();
@@ -75,9 +78,12 @@ export class AuthService {
     try {
       user = await this.prisma.user.create({
         data: {
+          ...(input.userId ? { id: input.userId } : {}),
           email,
           passwordHash,
           displayName: input.displayName.trim(),
+          ...(input.username ? { username: input.username.trim() } : {}),
+          ...(input.phoneNumber ? { phoneNumber: input.phoneNumber.trim() } : {}),
         },
       });
     } catch (error) {
