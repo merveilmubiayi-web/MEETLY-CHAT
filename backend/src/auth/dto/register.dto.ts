@@ -1,13 +1,20 @@
-import { IsEmail, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import {
+  IsByteLength,
+  IsEmail,
+  IsOptional,
+  IsString,
+  MinLength,
+  MaxLength,
+} from 'class-validator';
 
 export class RegisterDto {
   @IsEmail()
   @MaxLength(320)
   email!: string;
 
+  // bcrypt processes at most 72 bytes; enforce that limit before hashing.
   @IsString()
-  @MinLength(10)
-  @MaxLength(128)
+  @IsByteLength(10, 72)
   password!: string;
 
   @IsString()
