@@ -65,6 +65,8 @@ export class AuthService {
     password: string;
     displayName: string;
     userId?: string;
+    username?: string;
+    phoneNumber?: string;
     deviceLabel?: string;
   }) {
     const email = input.email.trim().toLowerCase();
@@ -80,6 +82,8 @@ export class AuthService {
           email,
           passwordHash,
           displayName: input.displayName.trim(),
+          ...(input.username ? { username: input.username.trim() } : {}),
+          ...(input.phoneNumber ? { phoneNumber: input.phoneNumber.trim() } : {}),
         },
       });
     } catch (error) {
