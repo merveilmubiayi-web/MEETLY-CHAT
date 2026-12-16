@@ -11,7 +11,16 @@ import { AuthService } from './auth.service';
   imports: [
     ConfigModule,
     DatabaseModule,
-    ThrottlerModule.forRoot([{ ttl: 60_000, limit: 5 }]),
+    ThrottlerModule.forRootAsync({
+      imports: [ConfigModule],
+      inject: [ConfigService],
+      useFactory: (config: ConfigService) => [
+        {
+          ttl: 60_000,
+          limit: config.get<number>('AUTH_RATE_LIMIT', 5),
+        },
+      ],
+    }),
     JwtModule.registerAsync({
       imports: [ConfigModule],
       inject: [ConfigService],
