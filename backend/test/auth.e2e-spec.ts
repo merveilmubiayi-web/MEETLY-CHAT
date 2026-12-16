@@ -94,13 +94,8 @@ describe('Authentication API (PostgreSQL integration)', () => {
     expect(JSON.stringify(listed.body)).not.toContain('refreshTokenHash');
 
     const targetSession = await prisma.userSession.findFirstOrThrow({
-      where: { userId: (await prisma.user.findUniqueOrThrow({ where: { email: account.email } })).id,
-        refreshTokenHash: { not: (await prisma.userSession.findFirstOrThrow({
-          where: { refreshTokenHash: { not: '' } }, select: { refreshTokenHash: true }
-        })).refreshTokenHash } },
-    }).catch(async () => prisma.userSession.findFirstOrThrow({
       where: { deviceLabel: 'Second device' },
-    }));
+    });
     await request(server).delete(`/api/v1/auth/sessions/${targetSession.id}`)
       .set('Authorization', `Bearer ${first.body.accessToken}`).expect(200);
 
