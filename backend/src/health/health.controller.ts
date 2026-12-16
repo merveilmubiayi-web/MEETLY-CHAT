@@ -1,7 +1,10 @@
 import { Controller, Get, ServiceUnavailableException } from '@nestjs/common';
+import { PrismaService } from '../database/prisma.service';
 
 @Controller('health')
 export class HealthController {
+  constructor(private readonly database: PrismaService) {}
+
   @Get()
   getHealth(): { status: string; service: string; version: string } {
     return {
@@ -12,13 +15,25 @@ export class HealthController {
   }
 
   @Get('ready')
-  getReadiness(): never {
-    throw new ServiceUnavailableException({
-      status: 'not_ready',
+  async getReadiness(): Promise<{ status: string; checks: Record<string, string> }> {
+    const databaseReady = await this.database.checkConnection();
+
+    if (!databaseReady) {
+      throw new ServiceUnavailableException({
+        status: 'not_ready',
+        checks: {
+          api: 'ok',
+          database: 'unavailable',
+        },
+      });
+    }
+
+    return {
+      status: 'ok',
       checks: {
         api: 'ok',
-        database: 'not_configured',
+        database: 'ok',
       },
-    });
+    };
   }
 }
