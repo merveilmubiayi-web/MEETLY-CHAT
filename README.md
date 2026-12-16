@@ -4,7 +4,7 @@ MEETLY is a mobile social and communication application combining private/group 
 
 ## Project status
 
-**Sprint 0 — repository initialization and functional inventory.** This repository is intentionally documentation-first. The previous application remains preserved in [merveilmubiayi-web/meetly](https://github.com/merveilmubiayi-web/meetly). No production configuration, credentials, databases, or deployed services are changed by this repository initialization.
+**Sprint 0 audit completed; Sprint 1 backend foundation and initial authentication are in progress.** This repository is isolated from the preserved legacy application in [merveilmubiayi-web/meetly](https://github.com/merveilmubiayi-web/meetly). No production configuration, credentials, databases, or deployed services are changed by this work.
 
 ## Target architecture
 
@@ -30,7 +30,7 @@ The existing mobile client currently has legacy Supabase Auth/Realtime/Edge Func
 6. A feature is complete only after API, authorization, mobile integration and relevant end-to-end tests pass.
 7. Do not claim scale targets without load tests and provider capacity verification.
 
-## Sprint 0 documents
+## Sprint documents
 
 - [Inventory](docs/SPRINT-0-INVENTORY.md)
 - [Feature preservation matrix](docs/FEATURE-MATRIX.md)
@@ -38,7 +38,8 @@ The existing mobile client currently has legacy Supabase Auth/Realtime/Edge Func
 - [Migration plan](docs/MIGRATION-PLAN.md)
 - [Verified Sprint 0 findings](docs/SPRINT-0-FINDINGS.md)
 - [Sprint 1 backend foundation](docs/SPRINT-1-BACKEND-FOUNDATION.md)
+- [Sprint 1 authentication foundation](docs/SPRINT-1-AUTH-FOUNDATION.md)
 
 ## Current source of truth
 
-The legacy repository's latest audited `main` tree contains the Expo client and a partially implemented NestJS backend. Its README and provider rollout notes explicitly state that the Neon/Upstash cutovers and R2/Stream/Expo Push integrations are incomplete. Sprint 0 will use that code as a reference, not copy it blindly.
+The legacy repository's latest audited `main` tree contains the Expo client and a partially implemented NestJS backend. Its README and provider rollout notes explicitly state that the Neon/Upstash cutovers and R2/Stream/Expo Push integrations are incomplete. Sprint 0 findings document the remaining manual mobile validation; the legacy code is a reference, not something to overwrite blindly.
