@@ -81,6 +81,36 @@ describe('Authentication API (PostgreSQL integration)', () => {
       .set('Authorization', `Bearer ${login.body.accessToken}`).expect(401);
   });
 
+  it('lists active sessions and allows revoking a session owned by the account', async () => {
+    const first = await request(server).post('/api/v1/auth/register').send(account).expect(201);
+    const second = await request(server).post('/api/v1/auth/login')
+      .send({ email: account.email, password: account.password, deviceLabel: 'Second device' })
+      .expect(200);
+
+    const listed = await request(server).get('/api/v1/auth/sessions')
+      .set('Authorization', `Bearer ${first.body.accessToken}`).expect(200);
+    expect(listed.body).toHaveLength(2);
+    expect(listed.body.find((session: { isCurrent: boolean }) => session.isCurrent)).toBeDefined();
+    expect(JSON.stringify(listed.body)).not.toContain('refreshTokenHash');
+
+    const targetSession = await prisma.userSession.findFirstOrThrow({
+      where: { userId: (await prisma.user.findUniqueOrThrow({ where: { email: account.email } })).id,
+        refreshTokenHash: { not: (await prisma.userSession.findFirstOrThrow({
+          where: { refreshTokenHash: { not: '' } }, select: { refreshTokenHash: true }
+        })).refreshTokenHash } },
+    }).catch(async () => prisma.userSession.findFirstOrThrow({
+      where: { deviceLabel: 'Second device' },
+    }));
+    await request(server).delete(`/api/v1/auth/sessions/${targetSession.id}`)
+      .set('Authorization', `Bearer ${first.body.accessToken}`).expect(200);
+
+    await request(server).post('/api/v1/auth/refresh')
+      .send({ refreshToken: second.body.refreshToken }).expect(401);
+    const remaining = await request(server).get('/api/v1/auth/sessions')
+      .set('Authorization', `Bearer ${first.body.accessToken}`).expect(200);
+    expect(remaining.body).toHaveLength(1);
+  });
+
   it('rejects unknown fields through strict request validation', async () => {
     await request(server).post('/api/v1/auth/register')
       .send({ ...account, unexpected: true }).expect(400);
