@@ -25,6 +25,10 @@ Access JWTs expire after 15 minutes. Refresh sessions expire after 30 days. Pass
 
 GitHub Actions run #19 passed on the current authentication branch. It provisions a disposable PostgreSQL 16 service, applies the Prisma schema only to that CI database, then passes locked dependency install, production dependency audit, Prisma generation/validation, TypeScript typecheck, ESLint, Nest build, unit tests, and HTTP integration tests. The integration suite verifies password/token hashing at rest, email normalization and duplicate rejection, login, refresh rotation and reuse rejection, protected profile access, logout revocation, and strict DTO validation.
 
+## Database migration preparation
+
+The initial PostgreSQL migration is checked in under `backend/prisma/migrations/20261216000000_initial_auth/`. CI applies it only to a disposable PostgreSQL 16 database. The review and rollout safeguards are documented in [the Neon migration plan](NEON-MIGRATION-PLAN.md). The migration has not been applied to Neon.
+
 ## Next validation
 
 Next, design and review the initial Neon migration and its rollback/data-preservation strategy before any database change. Do not connect the mobile client until the deployed API and auth contract have been independently tested.
