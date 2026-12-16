@@ -17,6 +17,6 @@ describe('HealthController', () => {
   });
 
   it('keeps readiness unavailable until the database is configured', () => {
-    expect(() => controller.getReady()).toThrow(ServiceUnavailableException);
+    expect(() => controller.getReadiness()).toThrow(ServiceUnavailableException);
   });
 });
