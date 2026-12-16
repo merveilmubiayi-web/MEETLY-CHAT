@@ -3,7 +3,6 @@ import {
   Injectable,
   UnauthorizedException,
 } from '@nestjs/common';
-import { ConfigService } from '@nestjs/config';
 import { JwtService } from '@nestjs/jwt';
 import { User } from '@prisma/client';
 import { compare, hash } from 'bcryptjs';
@@ -25,7 +24,6 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
-    private readonly config: ConfigService,
   ) {}
 
   private publicUser(user: User): PublicUser {
@@ -111,7 +109,7 @@ export class AuthService {
     const replacementHash = hashRefreshToken(replacement);
     const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_MS);
 
-    const user = await this.prisma.$transaction(async (tx) => {
+    const rotated = await this.prisma.$transaction(async (tx) => {
       const session = await tx.userSession.findUnique({
         where: { refreshTokenHash: tokenHash },
         include: { user: true },
@@ -140,7 +138,7 @@ export class AuthService {
     });
 
     const accessToken = await this.jwt.signAsync(
-      { sub: user.user.id, email: user.user.email, sid: user.sessionId },
+      { sub: rotated.user.id, email: rotated.user.email, sid: rotated.sessionId },
       { expiresIn: ACCESS_TOKEN_TTL_SECONDS },
     );
     return {
@@ -148,7 +146,7 @@ export class AuthService {
       refreshToken: replacement,
       tokenType: 'Bearer' as const,
       expiresIn: ACCESS_TOKEN_TTL_SECONDS,
-      user: this.publicUser(user.user),
+      user: this.publicUser(rotated.user),
     };
   }
 
