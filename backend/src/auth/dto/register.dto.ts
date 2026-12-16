@@ -32,6 +32,16 @@ export class RegisterDto {
 
   @IsOptional()
   @IsString()
+  @MaxLength(30)
+  username?: string;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(30)
+  phoneNumber?: string;
+
+  @IsOptional()
+  @IsString()
   @MaxLength(120)
   deviceLabel?: string;
 }
