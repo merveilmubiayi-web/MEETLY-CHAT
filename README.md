@@ -37,6 +37,7 @@ The existing mobile client currently has legacy Supabase Auth/Realtime/Edge Func
 - [Target architecture](docs/ARCHITECTURE.md)
 - [Migration plan](docs/MIGRATION-PLAN.md)
 - [Verified Sprint 0 findings](docs/SPRINT-0-FINDINGS.md)
+- [Sprint 1 backend foundation](docs/SPRINT-1-BACKEND-FOUNDATION.md)
 
 ## Current source of truth
 
