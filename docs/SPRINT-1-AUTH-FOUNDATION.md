@@ -29,7 +29,7 @@ All routes are under `/api/v1`:
 
 ## Automated validation
 
-GitHub Actions provisions a disposable PostgreSQL 16 service and runs locked dependency installation, production dependency audit, Prisma client generation/schema validation, TypeScript typecheck, ESLint, Nest build, `prisma migrate deploy`, and unit/HTTP integration tests. The integration suite covers registration, password/token hashes at rest, email normalization and duplicate rejection, login, refresh rotation/reuse rejection, invalid credentials, protected profile, logout revocation, strict DTO validation, session listing and session revocation.
+GitHub Actions provisions a disposable PostgreSQL 16 service and runs locked dependency installation, production dependency audit, Prisma client generation/schema validation, TypeScript typecheck, ESLint, Nest build, `prisma migrate deploy`, and unit/HTTP integration tests. The integration suite covers registration, password/token hashes at rest, email normalization and duplicate rejection, login, refresh rotation/reuse rejection, invalid credentials, protected profile, logout revocation, strict DTO validation, session listing, session revocation and cross-account session-isolation checks.
 
 The last fully green baseline was run #23. Run #26 was triggered for the session-management additions and must pass before this sprint is considered CI-validated.
 
