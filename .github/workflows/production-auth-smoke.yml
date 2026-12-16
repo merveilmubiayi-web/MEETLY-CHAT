@@ -1,0 +1,116 @@
+name: Production auth smoke test
+
+on:
+  push:
+    branches:
+      - ops/production-auth-smoke-20261216
+    paths:
+      - .github/workflows/production-auth-smoke.yml
+
+permissions:
+  contents: read
+
+jobs:
+  auth-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Exercise production authentication endpoints
+        env:
+          API_BASE_URL: https://meetly-rbqt.onrender.com/api/v1
+        run: |
+          node <<'NODE'
+          const assert = require('node:assert/strict');
+          const { randomUUID } = require('node:crypto');
+
+          const base = process.env.API_BASE_URL;
+          const email = `meetly-prod-smoke+${Date.now()}-${randomUUID().slice(0, 8)}@example.com`;
+          const password = `Smoke-${randomUUID()}-Aa9!`;
+          let registrationAccess = null;
+          let loginAccess = null;
+          let rotatedAccess = null;
+
+          async function call(path, { method = 'GET', body, token } = {}) {
+            const response = await fetch(base + path, {
+              method,
+              headers: {
+                ...(body ? { 'content-type': 'application/json' } : {}),
+                ...(token ? { authorization: `Bearer ${token}` } : {}),
+              },
+              body: body ? JSON.stringify(body) : undefined,
+              signal: AbortSignal.timeout(20000),
+            });
+            let data = {};
+            try { data = await response.json(); } catch {}
+            return { status: response.status, data };
+          }
+
+          function ok(condition, message) {
+            assert.ok(condition, message);
+            console.log(`PASS: ${message}`);
+          }
+
+          async function logout(token) {
+            if (!token) return;
+            try { await call('/auth/logout', { method: 'POST', token }); } catch {}
+          }
+
+          (async () => {
+            try {
+              const registered = await call('/auth/register', {
+                method: 'POST',
+                body: { email, password, displayName: 'MEETLY Production Smoke Test', deviceLabel: 'GitHub Actions disposable test' },
+              });
+              ok(registered.status === 201, 'register creates a disposable production test account');
+              ok(!!registered.data.accessToken && !!registered.data.refreshToken && !!registered.data.user?.id, 'register returns user and token pair');
+              registrationAccess = registered.data.accessToken;
+
+              const loggedIn = await call('/auth/login', {
+                method: 'POST',
+                body: { email: email.toUpperCase(), password, deviceLabel: 'GitHub Actions login test' },
+              });
+              ok(loggedIn.status === 200 && !!loggedIn.data.accessToken && !!loggedIn.data.refreshToken, 'login accepts normalized email and valid password');
+              loginAccess = loggedIn.data.accessToken;
+
+              const profile = await call('/auth/me', { token: loginAccess });
+              ok(profile.status === 200 && profile.data.email === email, 'protected /me returns the authenticated account');
+
+              const refreshed = await call('/auth/refresh', {
+                method: 'POST',
+                body: { refreshToken: loggedIn.data.refreshToken },
+              });
+              ok(refreshed.status === 200 && !!refreshed.data.accessToken && !!refreshed.data.refreshToken, 'refresh rotates the refresh token');
+              rotatedAccess = refreshed.data.accessToken;
+
+              const replay = await call('/auth/refresh', {
+                method: 'POST',
+                body: { refreshToken: loggedIn.data.refreshToken },
+              });
+              ok(replay.status === 401, 'reusing the old refresh token is rejected');
+
+              const rotatedProfile = await call('/auth/me', { token: rotatedAccess });
+              ok(rotatedProfile.status === 200, 'rotated access token authorizes /me');
+
+              const loggedOut = await call('/auth/logout', { method: 'POST', token: rotatedAccess });
+              ok(loggedOut.status === 200 && loggedOut.data.success === true, 'logout revokes the current session');
+
+              const revokedAccess = await call('/auth/me', { token: rotatedAccess });
+              ok(revokedAccess.status === 401, 'revoked access token is rejected');
+
+              const registeredSessionLogout = await call('/auth/logout', { method: 'POST', token: registrationAccess });
+              ok(registeredSessionLogout.status === 200, 'registration session is also revoked');
+              console.log('RESULT: all production authentication smoke checks passed.');
+            } catch (error) {
+              console.error('PRODUCTION AUTH SMOKE TEST FAILED:', error.message);
+              process.exitCode = 1;
+            } finally {
+              await logout(rotatedAccess);
+              await logout(loginAccess);
+              await logout(registrationAccess);
+            }
+          })();
+          NODE
