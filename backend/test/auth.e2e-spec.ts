@@ -106,6 +106,31 @@ describe('Authentication API (PostgreSQL integration)', () => {
     expect(remaining.body).toHaveLength(1);
   });
 
+  it('prevents one account from revoking another account session', async () => {
+    const owner = await request(server).post('/api/v1/auth/register').send(account).expect(201);
+    const ownedSession = await prisma.userSession.findFirstOrThrow({
+      where: { user: { email: account.email } },
+    });
+
+    const intruder = await request(server).post('/api/v1/auth/register')
+      .send({
+        email: 'other-account@meetly.test',
+        password: 'Another-Correct-Password-42!',
+        displayName: 'Other Account',
+      }).expect(201);
+
+    await request(server).delete(`/api/v1/auth/sessions/${ownedSession.id}`)
+      .set('Authorization', `Bearer ${intruder.body.accessToken}`).expect(401);
+
+    const unchanged = await prisma.userSession.findUniqueOrThrow({
+      where: { id: ownedSession.id },
+    });
+    expect(unchanged.revokedAt).toBeNull();
+
+    await request(server).get('/api/v1/auth/sessions')
+      .set('Authorization', `Bearer ${owner.body.accessToken}`).expect(200);
+  });
+
   it('rejects unknown fields through strict request validation', async () => {
     await request(server).post('/api/v1/auth/register')
       .send({ ...account, unexpected: true }).expect(400);
