@@ -17,7 +17,7 @@ async function bootstrap(): Promise<void> {
   const meetlyPreviewOrigin = /^https:\/\/meetly-git-[a-z0-9-]+-meetly2\.vercel\.app$/;
 
   app.enableCors({
-    origin: (origin: string | undefined, callback: (error: Error | null, allow?: boolean) => void) => {
+    origin: (origin: string | undefined, callback: (error: Error | null, allow?: boolean | string | RegExp | Array<string | RegExp>) => void) => {
       // Native clients do not send an Origin header.
       if (!origin || configuredOrigins.includes(origin) || meetlyPreviewOrigin.test(origin)) {
         callback(null, true);
