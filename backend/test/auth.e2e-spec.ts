@@ -108,8 +108,12 @@ describe('Authentication API (PostgreSQL integration)', () => {
 
   it('prevents one account from revoking another account session', async () => {
     const owner = await request(server).post('/api/v1/auth/register').send(account).expect(201);
+    const ownerUser = await prisma.user.findUniqueOrThrow({
+      where: { email: account.email },
+      select: { id: true },
+    });
     const ownedSession = await prisma.userSession.findFirstOrThrow({
-      where: { user: { email: account.email } },
+      where: { userId: ownerUser.id },
     });
 
     const intruder = await request(server).post('/api/v1/auth/register')
