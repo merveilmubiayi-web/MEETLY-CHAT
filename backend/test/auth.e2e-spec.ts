@@ -51,10 +51,7 @@ describe('Authentication API (PostgreSQL integration)', () => {
     expect(stored?.passwordHash).not.toBe(account.password);
     expect(stored?.sessions).toHaveLength(1);
     expect(stored?.sessions[0].refreshTokenHash).not.toBe(response.body.refreshToken);
-  });
 
-  it('normalizes email and rejects duplicate accounts', async () => {
-    await request(server).post('/api/v1/auth/register').send(account).expect(201);
     await request(server).post('/api/v1/auth/register')
       .send({ ...account, email: '  INTEGRATION@MEETLY.TEST  ' }).expect(409);
   });
