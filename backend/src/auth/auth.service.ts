@@ -64,7 +64,6 @@ export class AuthService {
     email: string;
     password: string;
     displayName: string;
-    userId?: string;
     username?: string;
     phoneNumber?: string;
     deviceLabel?: string;
@@ -78,7 +77,6 @@ export class AuthService {
     try {
       user = await this.prisma.user.create({
         data: {
-          ...(input.userId ? { id: input.userId } : {}),
           email,
           passwordHash,
           displayName: input.displayName.trim(),
@@ -98,6 +96,64 @@ export class AuthService {
       throw error;
     }
     return this.createSession(user, { deviceLabel: input.deviceLabel });
+  }
+
+
+  async syncSupabaseIdentity(input: {
+    supabaseAccessToken: string;
+    password: string;
+    displayName: string;
+    username?: string;
+    phoneNumber?: string;
+  }) {
+    const supabaseUrl = process.env.SUPABASE_URL?.replace(/\\/$/, '');
+    const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
+    if (!supabaseUrl || !supabaseAnonKey) {
+      throw new Error('Supabase identity verification is not configured');
+    }
+
+    const response = await fetch(`${supabaseUrl}/auth/v1/user`, {
+      headers: {
+        apikey: supabaseAnonKey,
+        Authorization: `Bearer ${input.supabaseAccessToken}`,
+      },
+    });
+    if (!response.ok) {
+      throw new UnauthorizedException('Supabase session is invalid or expired');
+    }
+
+    const identity = (await response.json()) as { id?: string; email?: string };
+    if (!identity.id || !identity.email) {
+      throw new UnauthorizedException('Supabase did not return a verified identity');
+    }
+
+    const email = identity.email.trim().toLowerCase();
+    const existingByEmail = await this.prisma.user.findUnique({ where: { email } });
+    if (existingByEmail && existingByEmail.id !== identity.id) {
+      throw new ConflictException('This email is already linked to another MEETLY identity');
+    }
+
+    const passwordHash = await hash(input.password, 12);
+    const user = await this.prisma.user.upsert({
+      where: { id: identity.id },
+      create: {
+        id: identity.id,
+        email,
+        passwordHash,
+        displayName: input.displayName.trim(),
+        ...(input.username ? { username: input.username.trim() } : {}),
+        ...(input.phoneNumber ? { phoneNumber: input.phoneNumber.trim() } : {}),
+      },
+      update: {
+        email,
+        passwordHash,
+        displayName: input.displayName.trim(),
+        ...(input.username ? { username: input.username.trim() } : {}),
+        ...(input.phoneNumber ? { phoneNumber: input.phoneNumber.trim() } : {}),
+      },
+    });
+
+    return this.createSession(user, { deviceLabel: 'MEETLY mobile' });
   }
 
   async login(input: { email: string; password: string; deviceLabel?: string }) {
