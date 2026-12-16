@@ -1,6 +1,6 @@
 # Sprint 1 — fondation API (première tranche)
 
-Statut : socle initial poussé sur `main`, validation CI en cours.
+Statut : socle initial poussé sur `main` ; CI GitHub Actions réussie.
 
 ## Ce qui est créé
 
@@ -13,6 +13,7 @@ Statut : socle initial poussé sur `main`, validation CI en cours.
 - Schéma Prisma initial limité à `User` et `UserSession`.
 - Tests unitaires du contrôleur Health.
 - Workflow GitHub Actions : npm ci, audit des dépendances de production, Prisma generate/validate, typecheck, lint, build et tests.
+- Validation finale réussie : run #4 sur le commit `eb398d3aa177387891385538cd1e6d5373df91e6`. Toutes les étapes sont vertes : installation verrouillée, audit production, génération/validation Prisma, typecheck, lint, build et tests unitaires.
 
 ## Ce qui n'est pas fait
 
@@ -26,7 +27,7 @@ Statut : socle initial poussé sur `main`, validation CI en cours.
 
 ## Critères de sortie de cette tranche
 
-1. Le workflow GitHub Actions passe sur le commit final.
+1. Le workflow GitHub Actions passe sur le commit final du socle initial (run #4 réussi).
 2. Le serveur compile et les tests passent.
 3. L'endpoint readiness reste fermé tant que PostgreSQL n'est pas réellement disponible.
 4. Aucun changement n'est apporté au dépôt historique ou à la production.
