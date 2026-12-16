@@ -43,7 +43,7 @@ Le workflow GitHub Actions `Meetly 2.0 Backend` exécute notamment :
 - typecheck, lint et build ;
 - tests Jest avec couverture.
 
-Le dernier run backend réussi observé est le run #207 sur le commit `1bf943e7a23ff8238260f3d84e0e1e8cd983985a` (15 décembre). Les commits ultérieurs de `main` inspectés concernent l'application mobile et la navigation ; ce run n'est donc pas un résultat de test exact du commit actuel. Le commit actuel `c3d13d7` possède un statut Vercel réussi. Aucun test manuel sur téléphone n'a été effectué par cet audit.
+Le dernier run backend réussi observé est le run #207 sur le commit `1bf943e7a23ff8238260f3d84e0e1e8cd983985a` (15 décembre). Les commits ultérieurs de `main` inspectés concernent l'application mobile et la navigation ; ce run n'est donc pas un résultat de test exact du commit actuel. Le commit actuel `c3d13d7` possède un statut Vercel réussi. Le dernier run backend réussi observé est #207 sur le SHA `1bf943e7a23ff8238260f3d84e0e1e8cd983985a`, antérieur au commit courant mais postérieur aux derniers changements backend recensés. Aucun build natif Expo ni test manuel sur téléphone n'a été effectué par cet audit. L'environnement d'audit ne peut pas cloner GitHub directement, donc la baseline locale complète reste à exécuter dans CI ou un environnement de développement connecté.
 
 ## Neon et les pull requests existantes
 
@@ -55,7 +55,7 @@ Deux PR sont ouvertes dans le dépôt historique et ne doivent pas être fusionn
 
 Elle ajuste l'ordre de tri de deux index Prisma pour correspondre aux migrations Neon et met à jour la documentation. Sa description affirme que huit migrations ont été appliquées à la branche Neon dédiée `production` (`br-quiet-resonance-bh21u7zo`), que les checksums ont été vérifiés et qu'aucune donnée Supabase n'a été copiée. Elle précise aussi que l'API Meetly n'a pas encore été basculée vers Neon. Ces déclarations proviennent du texte de la PR ; l'état live de Neon n'a pas été revalidé pendant cette inspection.
 
-Le diff est ciblé : `backend/prisma/schema.prisma` et `backend/prisma/README.md`. La PR est ouverte, marquée mergeable par GitHub au moment de l'inspection, mais sa base est un ancien commit. Revalider la branche et la CI sur la base actuelle avant toute décision.
+Le diff est ciblé : `backend/prisma/schema.prisma` et `backend/prisma/README.md`. Le run backend GitHub Actions #205 sur le SHA de la PR est réussi et le statut Vercel de ce SHA est réussi. La PR est ouverte, marquée mergeable par GitHub au moment de l'inspection, mais sa base est un ancien commit. Revalider la branche et la CI sur la base actuelle avant toute décision.
 
 ### PR #19 — deadlock du listener Supabase Auth
 
@@ -63,7 +63,7 @@ Le diff est ciblé : `backend/prisma/schema.prisma` et `backend/prisma/README.md
 
 Elle modifie uniquement `src/contexts/AuthContext.js` pour différer les appels Supabase de données et Realtime après le callback `onAuthStateChange`, afin d'éviter le verrou interne de Supabase Auth pendant la restauration de session.
 
-Le fichier de `main` examiné exécute encore `ensureProfile()` et `presenceManager.initialize()` directement depuis le callback d'authentification. Le correctif de la PR n'est donc pas dans le commit actuel. La description de la PR demande encore un build preview frais et un test navigateur de connexion/restauration de session. Ne pas fusionner sans ces validations.
+Le fichier de `main` examiné exécute encore `ensureProfile()` et `presenceManager.initialize()` directement depuis le callback d'authentification. Le correctif de la PR n'est donc pas dans le commit actuel. Le statut Vercel du SHA de la PR indique que le déploiement preview est terminé avec succès. Cela confirme le build/déploiement, pas le parcours de connexion. Le test navigateur de connexion/restauration de session reste à effectuer. Ne pas fusionner sans cette validation fonctionnelle.
 
 ## Décisions Sprint 0
 
