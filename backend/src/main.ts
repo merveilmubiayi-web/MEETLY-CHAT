@@ -14,7 +14,7 @@ async function bootstrap(): Promise<void> {
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean);
-  const meetlyPreviewOrigin = /^https:\/\/meetly-git-[a-z0-9-]+-meetly1\\.vercel\\.app$/;
+  const meetlyPreviewOrigin = /^https:\/\/meetly-git-[a-z0-9-]+-meetly1\.vercel\\.app$/;
 
   app.enableCors({
     origin: (origin, callback) => {
