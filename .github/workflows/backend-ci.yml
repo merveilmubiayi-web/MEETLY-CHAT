@@ -59,7 +59,7 @@ jobs:
         run: npm run lint
       - name: Build
         run: npm run build
-      - name: Prepare isolated PostgreSQL schema
-        run: npx prisma db push --skip-generate --accept-data-loss
+      - name: Apply Prisma migrations to isolated PostgreSQL
+        run: npx prisma migrate deploy
       - name: Unit and PostgreSQL integration tests
         run: npm test -- --runInBand --coverage
