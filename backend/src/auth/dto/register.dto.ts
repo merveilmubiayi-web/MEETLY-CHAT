@@ -8,6 +8,7 @@ import {
 } from 'class-validator';
 
 export class RegisterDto {
+  @Transform(({ value }) => typeof value === 'string' ? value.trim() : value)
   @IsEmail()
   @MaxLength(320)
   email!: string;
