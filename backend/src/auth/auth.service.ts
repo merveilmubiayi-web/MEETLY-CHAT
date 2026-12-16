@@ -1,0 +1,168 @@
+import {
+  ConflictException,
+  Injectable,
+  UnauthorizedException,
+} from '@nestjs/common';
+import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
+import { User } from '@prisma/client';
+import { compare, hash } from 'bcryptjs';
+import { createHash, randomBytes } from 'node:crypto';
+import { PrismaService } from '../database/prisma.service';
+
+const ACCESS_TOKEN_TTL_SECONDS = 15 * 60;
+const REFRESH_TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+type PublicUser = Pick<User, 'id' | 'email' | 'displayName' | 'createdAt'>;
+type DeviceOptions = { deviceLabel?: string };
+
+export function hashRefreshToken(token: string): string {
+  return createHash('sha256').update(token).digest('hex');
+}
+
+@Injectable()
+export class AuthService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly jwt: JwtService,
+    private readonly config: ConfigService,
+  ) {}
+
+  private publicUser(user: User): PublicUser {
+    return {
+      id: user.id,
+      email: user.email,
+      displayName: user.displayName,
+      createdAt: user.createdAt,
+    };
+  }
+
+  private async createSession(user: User, options: DeviceOptions = {}) {
+    const refreshToken = randomBytes(48).toString('base64url');
+    const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_MS);
+    const session = await this.prisma.userSession.create({
+      data: {
+        userId: user.id,
+        refreshTokenHash: hashRefreshToken(refreshToken),
+        deviceLabel: options.deviceLabel,
+        expiresAt,
+      },
+    });
+    const accessToken = await this.jwt.signAsync(
+      { sub: user.id, email: user.email, sid: session.id },
+      { expiresIn: ACCESS_TOKEN_TTL_SECONDS },
+    );
+
+    return {
+      accessToken,
+      refreshToken,
+      tokenType: 'Bearer' as const,
+      expiresIn: ACCESS_TOKEN_TTL_SECONDS,
+      user: this.publicUser(user),
+    };
+  }
+
+  async register(input: {
+    email: string;
+    password: string;
+    displayName: string;
+    deviceLabel?: string;
+  }) {
+    const email = input.email.trim().toLowerCase();
+    const existing = await this.prisma.user.findUnique({ where: { email } });
+    if (existing) throw new ConflictException('An account already exists for this email');
+
+    const passwordHash = await hash(input.password, 12);
+    let user: User;
+    try {
+      user = await this.prisma.user.create({
+        data: {
+          email,
+          passwordHash,
+          displayName: input.displayName.trim(),
+        },
+      });
+    } catch (error) {
+      if (
+        typeof error === 'object' &&
+        error !== null &&
+        'code' in error &&
+        error.code === 'P2002'
+      ) {
+        throw new ConflictException('An account already exists for this email');
+      }
+      throw error;
+    }
+    return this.createSession(user, { deviceLabel: input.deviceLabel });
+  }
+
+  async login(input: { email: string; password: string; deviceLabel?: string }) {
+    const email = input.email.trim().toLowerCase();
+    const user = await this.prisma.user.findUnique({ where: { email } });
+    if (!user || !(await compare(input.password, user.passwordHash))) {
+      throw new UnauthorizedException('Email or password is incorrect');
+    }
+    return this.createSession(user, { deviceLabel: input.deviceLabel });
+  }
+
+  async refresh(refreshToken: string) {
+    const tokenHash = hashRefreshToken(refreshToken);
+    const replacement = randomBytes(48).toString('base64url');
+    const replacementHash = hashRefreshToken(replacement);
+    const expiresAt = new Date(Date.now() + REFRESH_TOKEN_TTL_MS);
+
+    const user = await this.prisma.$transaction(async (tx) => {
+      const session = await tx.userSession.findUnique({
+        where: { refreshTokenHash: tokenHash },
+        include: { user: true },
+      });
+      if (!session || session.revokedAt || session.expiresAt <= new Date()) {
+        throw new UnauthorizedException('Refresh token is invalid or expired');
+      }
+
+      const revoked = await tx.userSession.updateMany({
+        where: { id: session.id, revokedAt: null },
+        data: { revokedAt: new Date() },
+      });
+      if (revoked.count !== 1) {
+        throw new UnauthorizedException('Refresh token has already been used');
+      }
+
+      const nextSession = await tx.userSession.create({
+        data: {
+          userId: session.userId,
+          refreshTokenHash: replacementHash,
+          deviceLabel: session.deviceLabel,
+          expiresAt,
+        },
+      });
+      return { user: session.user, sessionId: nextSession.id };
+    });
+
+    const accessToken = await this.jwt.signAsync(
+      { sub: user.user.id, email: user.user.email, sid: user.sessionId },
+      { expiresIn: ACCESS_TOKEN_TTL_SECONDS },
+    );
+    return {
+      accessToken,
+      refreshToken: replacement,
+      tokenType: 'Bearer' as const,
+      expiresIn: ACCESS_TOKEN_TTL_SECONDS,
+      user: this.publicUser(user.user),
+    };
+  }
+
+  async logout(sessionId: string, userId: string): Promise<{ success: true }> {
+    await this.prisma.userSession.updateMany({
+      where: { id: sessionId, userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    return { success: true };
+  }
+
+  async getProfile(userId: string): Promise<PublicUser> {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new UnauthorizedException('Account no longer exists');
+    return this.publicUser(user);
+  }
+}
