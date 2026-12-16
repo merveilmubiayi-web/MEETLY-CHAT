@@ -106,7 +106,7 @@ export class AuthService {
     username?: string;
     phoneNumber?: string;
   }) {
-    const supabaseUrl = process.env.SUPABASE_URL?.replace(/\\/$/, '');
+    const supabaseUrl = process.env.SUPABASE_URL?.replace(/\/$/, '');
     const supabaseAnonKey = process.env.SUPABASE_ANON_KEY;
     if (!supabaseUrl || !supabaseAnonKey) {
       throw new Error('Supabase identity verification is not configured');
