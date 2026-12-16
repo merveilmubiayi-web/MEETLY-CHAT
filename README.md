@@ -4,7 +4,7 @@ MEETLY is a mobile social and communication application combining private/group 
 
 ## Project status
 
-**Sprint 0 audit completed; Sprint 1 backend foundation and authentication implementation are CI-validated on an isolated branch.** This repository is isolated from the preserved legacy application in [merveilmubiayi-web/meetly](https://github.com/merveilmubiayi-web/meetly). No production configuration, credentials, databases, or deployed services are changed by this work.
+**Sprint 0 audit completed; Sprint 1 backend/auth foundation and all eight historical database migrations are CI-validated on an isolated branch.** This repository is isolated from the preserved legacy application in [merveilmubiayi-web/meetly](https://github.com/merveilmubiayi-web/meetly). No production configuration, credentials, databases, or deployed services are changed by this work.
 
 ## Target architecture
 
