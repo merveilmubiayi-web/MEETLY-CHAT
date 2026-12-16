@@ -11,7 +11,8 @@ export class HealthController {
     };
   }
 
-  @Get('ready'): never {
+  @Get('ready')
+  getReadiness(): never {
     throw new ServiceUnavailableException({
       status: 'not_ready',
       checks: {
