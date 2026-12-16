@@ -4,6 +4,8 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Param,
+  Delete,
   Post,
   Req,
   UseGuards,
@@ -45,6 +47,22 @@ export class AuthController {
   @UseGuards(AccessTokenGuard)
   logout(@Req() request: AuthenticatedRequest) {
     return this.auth.logout(request.user.sid, request.user.sub);
+  }
+
+  @Get('sessions')
+  @UseGuards(AccessTokenGuard)
+  sessions(@Req() request: AuthenticatedRequest) {
+    return this.auth.listSessions(request.user.sub, request.user.sid);
+  }
+
+  @Delete('sessions/:sessionId')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(AccessTokenGuard)
+  revokeSession(
+    @Req() request: AuthenticatedRequest,
+    @Param('sessionId') sessionId: string,
+  ) {
+    return this.auth.revokeSession(request.user.sub, sessionId);
   }
 
   @Get('me')
