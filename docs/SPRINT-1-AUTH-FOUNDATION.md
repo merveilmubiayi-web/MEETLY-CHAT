@@ -1,34 +1,44 @@
 # Sprint 1 — Authentication foundation
 
-## Scope implemented
+Status: implementation complete in the isolated `feat/auth-foundation` branch; awaiting the latest CI run and review. The pull request remains a draft.
 
-The isolated MEETLY-CHAT backend now contains the first authentication API:
+## API contract
 
-- `POST /api/v1/auth/register` — email registration, bcrypt password hash (cost 12), initial session.
-- `POST /api/v1/auth/login` — generic invalid-credentials response and initial session.
-- `POST /api/v1/auth/refresh` — opaque refresh-token rotation; only a SHA-256 digest is stored.
-- `POST /api/v1/auth/logout` — revokes the current session.
-- `GET /api/v1/auth/me` — returns the authenticated account profile.
+All routes are under `/api/v1`:
 
-Access JWTs expire after 15 minutes. Refresh sessions expire after 30 days. Password hashes and refresh-token digests are never returned by the API. DTO validation inherits the global strict validation pipe. Protected requests verify that the associated database session is still active, so logout revokes access immediately on subsequent guarded requests. Registration, login and refresh endpoints are rate-limited to five requests per minute per client IP. Password DTOs enforce bcrypt's 72-byte input limit.
+- `POST /auth/register` — email registration, bcrypt password hash (cost 12), initial session.
+- `POST /auth/login` — email/password login with a generic invalid-credentials response.
+- `POST /auth/refresh` — opaque refresh-token rotation; only a SHA-256 digest is stored.
+- `POST /auth/logout` — revokes the current session.
+- `GET /auth/me` — protected account profile.
+- `GET /auth/sessions` — lists only the authenticated account's active sessions, with device label, creation/expiry timestamps and a current-session flag. No token or token hash is returned.
+- `DELETE /auth/sessions/:sessionId` — revokes a session only when it belongs to the authenticated account.
 
-## Security and known limitations
+## Security controls
 
-- This is an initial backend foundation, not yet connected to a live Neon database or a mobile client.
-- Refresh rotation is performed in a database transaction. Concurrent refresh attempts are rejected once the session has been revoked.
-- Session validation fails closed with a service-unavailable response if the database cannot be reached.
-- Email verification, password reset, device/session listing and revocation, account lockout, and audit events remain to be implemented.
-- The development JWT fallback is not suitable for production. Production must supply a unique random `JWT_SECRET` of at least 32 characters before deployment.
-- No SQL migration was generated or applied. No production service, database, legacy repository, or credentials were changed.
+- Access JWT lifetime: 15 minutes; refresh session lifetime: 30 days.
+- Refresh tokens are cryptographically random opaque values; only SHA-256 digests are persisted.
+- Passwords are hashed with bcrypt cost 12; DTOs enforce bcrypt's 72-byte maximum.
+- Refresh rotation revokes the old session and creates its replacement in one database transaction; reuse is rejected.
+- Protected requests validate the backing session in PostgreSQL, so logout and session revocation invalidate access on subsequent requests.
+- Session reads and revocation are scoped by authenticated user ID to prevent cross-account access.
+- Registration, login and refresh are rate-limited to five requests per minute per client IP.
+- Strict DTO validation rejects unknown fields; email input is trimmed and normalized.
+- Database validation fails closed when session state cannot be checked.
+- Production configuration requires a unique `JWT_SECRET` of at least 32 characters; the development fallback must never be used in production.
 
-## Validation
+## Automated validation
 
-GitHub Actions run #19 passed on the current authentication branch. It provisions a disposable PostgreSQL 16 service, applies the Prisma schema only to that CI database, then passes locked dependency install, production dependency audit, Prisma generation/validation, TypeScript typecheck, ESLint, Nest build, unit tests, and HTTP integration tests. The integration suite verifies password/token hashing at rest, email normalization and duplicate rejection, login, refresh rotation and reuse rejection, protected profile access, logout revocation, and strict DTO validation.
+GitHub Actions provisions a disposable PostgreSQL 16 service and runs locked dependency installation, production dependency audit, Prisma client generation/schema validation, TypeScript typecheck, ESLint, Nest build, `prisma migrate deploy`, and unit/HTTP integration tests. The integration suite covers registration, password/token hashes at rest, email normalization and duplicate rejection, login, refresh rotation/reuse rejection, invalid credentials, protected profile, logout revocation, strict DTO validation, session listing and session revocation.
+
+The last fully green baseline was run #23. Run #26 was triggered for the session-management additions and must pass before this sprint is considered CI-validated.
 
 ## Database migration preparation
 
-The initial PostgreSQL migration is checked in under `backend/prisma/migrations/20261216000000_initial_auth/`. CI applies it only to a disposable PostgreSQL 16 database. The review and rollout safeguards are documented in [the Neon migration plan](NEON-MIGRATION-PLAN.md). The migration has not been applied to Neon.
+The initial migration is checked in under `backend/prisma/migrations/20261216000000_initial_auth/`. It is applied only to the disposable CI database. See [NEON-MIGRATION-PLAN.md](NEON-MIGRATION-PLAN.md).
 
-## Next validation
+**No migration has been applied to Neon or another shared database.** No production service has been deployed, no legacy Supabase data has been transferred, and no mobile client has been switched.
 
-Next, design and review the initial Neon migration and its rollback/data-preservation strategy before any database change. Do not connect the mobile client until the deployed API and auth contract have been independently tested.
+## Exit boundary
+
+The code and isolated PostgreSQL validation can be completed without production credentials. A real Neon smoke test is deliberately outside this sprint's automated scope until the exact project and disposable target branch are confirmed. Production database changes, deployment and mobile-client cutover require separate explicit approval.
