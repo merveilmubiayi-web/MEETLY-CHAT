@@ -17,14 +17,14 @@ Access JWTs expire after 15 minutes. Refresh sessions expire after 30 days. Pass
 - This is an initial backend foundation, not yet connected to a live Neon database or a mobile client.
 - Refresh rotation is performed in a database transaction. Concurrent refresh attempts are rejected once the session has been revoked.
 - Session validation fails closed with a service-unavailable response if the database cannot be reached.
-- Email verification, password reset, device/session listing and revocation, account lockout, audit events, and database-backed integration tests remain to be implemented.
+- Email verification, password reset, device/session listing and revocation, account lockout, and audit events remain to be implemented.
 - The development JWT fallback is not suitable for production. Production must supply a unique random `JWT_SECRET` of at least 32 characters before deployment.
 - No SQL migration was generated or applied. No production service, database, legacy repository, or credentials were changed.
 
 ## Validation
 
-GitHub Actions run #12 passed on the authentication branch: locked dependency install, production dependency audit, Prisma client generation and schema validation, TypeScript typecheck, ESLint, Nest build and unit tests.
+GitHub Actions run #19 passed on the current authentication branch. It provisions a disposable PostgreSQL 16 service, applies the Prisma schema only to that CI database, then passes locked dependency install, production dependency audit, Prisma generation/validation, TypeScript typecheck, ESLint, Nest build, unit tests, and HTTP integration tests. The integration suite verifies password/token hashing at rest, email normalization and duplicate rejection, login, refresh rotation and reuse rejection, protected profile access, logout revocation, and strict DTO validation.
 
 ## Next validation
 
-Add database-backed integration tests on an isolated PostgreSQL test database, then design and review the initial Neon migration before any database change. Do not connect the mobile client until the deployed API and auth contract have been independently tested.
+Next, design and review the initial Neon migration and its rollback/data-preservation strategy before any database change. Do not connect the mobile client until the deployed API and auth contract have been independently tested.
